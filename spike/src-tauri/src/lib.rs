@@ -50,16 +50,66 @@ fn go(app: AppHandle, address: String) -> Result<String, String> {
     Ok(format!("allowed notify and front for {origin}"))
 }
 
-/// A toast. `drawing` is what a click on it would open (whether a click reaches the app is proof 4).
+/// A toast whose click brings the window up and tells the page (proof 4). The plugin's toast gives no click on
+/// Windows, so the toast is the app's own: WinRT with an activation handler on Windows, a "default" action on Linux.
 #[tauri::command]
 fn notify(app: AppHandle, title: String, body: String, drawing: Option<String>) -> Result<String, String> {
-    app.notification()
-        .builder()
+    let drawing = drawing.unwrap_or_default();
+    toast(&app, &title, &body, &drawing)?;
+    Ok(format!("toast shown (drawing {drawing}, own toast)"))
+}
+
+/// What a click on a toast does: the window shown and focused, and a line in the page's log.
+fn clicked(app: &AppHandle, drawing: &str, how: &str) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.show();
+        let _ = w.unminimize();
+        let _ = w.set_focus();
+        let msg = format!("toast clicked ({how}), drawing {drawing}");
+        let _ = w.eval(&format!("typeof log === 'function' && log({})", serde_json::to_string(&msg).unwrap()));
+        let _ = w.emit("sketches-open", serde_json::json!({ "drawing": drawing }));
+    }
+}
+
+#[cfg(windows)]
+fn toast(app: &AppHandle, title: &str, body: &str, drawing: &str) -> Result<(), String> {
+    use tauri_winrt_notification::Toast;
+    let a = app.clone();
+    let d = drawing.to_string();
+    Toast::new(&app.config().identifier)
         .title(title)
+        .text1(body)
+        .on_activated(move |action| {
+            clicked(&a, &d, &format!("winrt, action {:?}", action));
+            Ok(())
+        })
+        .show()
+        .map_err(|e| e.to_string())
+}
+
+#[cfg(all(unix, not(target_os = "macos")))]
+fn toast(app: &AppHandle, title: &str, body: &str, drawing: &str) -> Result<(), String> {
+    let handle = notify_rust::Notification::new()
+        .summary(title)
         .body(body)
+        .action("default", "Open")
         .show()
         .map_err(|e| e.to_string())?;
-    Ok(format!("toast shown (drawing {})", drawing.unwrap_or_default()))
+    let a = app.clone();
+    let d = drawing.to_string();
+    std::thread::spawn(move || {
+        handle.wait_for_action(|action| {
+            if action == "default" {
+                clicked(&a, &d, "notify-rust default action");
+            }
+        });
+    });
+    Ok(())
+}
+
+#[cfg(not(any(windows, all(unix, not(target_os = "macos")))))]
+fn toast(app: &AppHandle, title: &str, body: &str, _drawing: &str) -> Result<(), String> {
+    app.notification().builder().title(title).body(body).show().map_err(|e| e.to_string())
 }
 
 /// To the front: shown, raised, focused. `ontop`: also put on top for 1.5 s and let go (the fallback when Windows
