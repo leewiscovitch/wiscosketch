@@ -15,6 +15,7 @@
  <button id="ontop-delay">front + on top in 5 s</button>
  <button id="shell">plugin:shell|open (should be refused)</button>
  <button id="back">back to the app's page</button>
+ <a id="other" href="#">the stand-in on the next port (a second origin, never given to "Go")</a>
 </p>
 <div id="log"></div>
 <script>
@@ -45,6 +46,7 @@ document.getElementById('front').onclick = () => call('front', { drawing: 'test'
 document.getElementById('front-delay').onclick = () => { log('front in 5 s: switch to another program'); setTimeout(() => call('front', { drawing: 'test', ontop: false }), 5000); };
 document.getElementById('ontop-delay').onclick = () => { log('front + on top in 5 s'); setTimeout(() => call('front', { drawing: 'test', ontop: true }), 5000); };
 document.getElementById('shell').onclick = () => call('plugin:shell|open', { path: 'https://example.com' });
+{ const o = new URL(location.href); o.port = String(Number(o.port || 80) + 1); document.getElementById('other').href = o.href; }
 document.getElementById('back').onclick = () => { location.href = /Windows/.test(navigator.userAgent) ? 'http://tauri.localhost/' : 'tauri://localhost/'; };
 
 // The event stream: the line's holder. Gaps show as "stream error" / "stream open" pairs with their times.
