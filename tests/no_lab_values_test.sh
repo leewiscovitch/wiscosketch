@@ -6,14 +6,15 @@
 #   tests/no_lab_values_test.sh --self-test  # proves the test catches a value and lets the allowed names through
 #
 # Looks, ignoring case, for the lab's addresses (10.42., 192.168.1., 172.31.99.), its domains and names
-# (wiscovitch, sexbobomb, labx, "wisco" followed by a letter, tech@) and a 12-digit number standing alone.
+# (wiscovitch, sexbobomb, labx, "wisco" followed by a letter, tech@) and a 12-digit number standing alone (not inside a
+# word or a hash: a lock file's checksums hold such runs).
 # Let through, because the repo has to name itself: its own name, its address on GitHub and its author's name. They
 # are taken out of each line before it is looked at, so a line holding one of them and a value is still a hit.
 # This file itself is let through: it has to name what it looks for.
 # Exit: 0 nothing found; 1 found (each hit printed as file:line:text); 2 not inside a git checkout.
 set -euo pipefail
 
-pattern='10\.42\.|192\.168\.1\.|172\.31\.99\.|wiscovitch|sexbobomb|wisco[a-z]|labx|tech@|(^|[^0-9])[0-9]{12}([^0-9]|$)'
+pattern='10\.42\.|192\.168\.1\.|172\.31\.99\.|wiscovitch|sexbobomb|wisco[a-z]|labx|tech@|(^|[^0-9a-z])[0-9]{12}([^0-9a-z]|$)'
 allowed=(
   -e 's#leewiscovitch/wiscosketch##gI'
   -e 's#Lee Wiscovitch##gI'
@@ -40,9 +41,13 @@ if [ "${1:-}" = "--self-test" ]; then
   printf 'wiscosketch by Lee Wiscovitch\n' > "$t/clean"
   printf 'the server at 10.42.20.5\n' > "$t/address"
   printf 'wiscosketch on wiscothinkx\n' > "$t/name"
+  printf 'account 123456789012 here\n' > "$t/account"
+  printf 'checksum ab123456789012cd\n' > "$t/hash"
   scan "$t/clean" > /dev/null || { echo "self-test: a clean file failed"; exit 1; }
   scan "$t/address" > /dev/null && { echo "self-test: an address passed"; exit 1; }
   scan "$t/name" > /dev/null && { echo "self-test: a host's name passed"; exit 1; }
+  scan "$t/account" > /dev/null && { echo "self-test: a 12-digit number passed"; exit 1; }
+  scan "$t/hash" > /dev/null || { echo "self-test: 12 digits inside a hash failed"; exit 1; }
   echo "self-test ok"; exit 0
 fi
 
