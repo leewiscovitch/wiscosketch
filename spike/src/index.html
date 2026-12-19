@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Sketch spike</title>
+<style>
+ body { font: 16px system-ui, sans-serif; margin: 2rem; }
+ input { width: 32rem; font-size: 16px; padding: .3rem; }
+ button { font-size: 16px; padding: .3rem 1rem; }
+ #out { margin-top: 1rem; white-space: pre-wrap; font-family: monospace; }
+</style></head>
+<body>
+<h1>Sketch spike</h1>
+<p>The address of a page (the stand-in's, or https://excalidraw.com). "Go" allows that one origin the commands
+<code>notify</code> and <code>front</code>, and sends this window there.</p>
+<p><input id="addr" placeholder="http://host:port/" autofocus> <button id="go">Go</button></p>
+<p><input id="upd" placeholder="updater address (blank: the last origin + /app/latest.json)"> <button id="update">Check for an update</button></p>
+<div id="out"></div>
+<script>
+const invoke = window.__TAURI__.core.invoke;
+const out = document.getElementById('out');
+const say = (t) => out.textContent = t + '\n' + out.textContent;
+const addr = document.getElementById('addr');
+addr.value = localStorage.getItem('addr') || '';
+document.getElementById('go').onclick = async () => {
+  localStorage.setItem('addr', addr.value);
+  try { say(await invoke('go', { address: addr.value })); } catch (e) { say('go: ' + e); }
+};
+addr.addEventListener('keydown', (e) => { if (e.key === 'Enter') document.getElementById('go').click(); });
+document.getElementById('update').onclick = async () => {
+  try { say(await invoke('update', { endpoint: document.getElementById('upd').value || null })); } catch (e) { say('update: ' + e); }
+};
+</script>
+</body>
+</html>

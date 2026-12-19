@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "The app's own start page (local): go, update, and shell's open (so proof 2 can show it refused to a remote page).",
+  "windows": ["main"],
+  "permissions": ["core:default", "allow-go", "allow-update", "shell:allow-open"]
+}

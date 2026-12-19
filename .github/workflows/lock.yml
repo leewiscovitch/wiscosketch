@@ -1,0 +1,27 @@
+# Cargo.lock made by cargo where there is a cargo: when a Cargo.toml changes, this resolves the lock file and
+# commits it back (no Rust is installed where the repo is written). The tag builds use the committed lock (--locked).
+name: lock
+on:
+  push:
+    branches: [main]
+    paths: ['**/Cargo.toml']
+permissions:
+  contents: write
+jobs:
+  cargo-lock:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1  # stable, 2026-12-19
+        with:
+          toolchain: stable
+      - name: Resolve each Cargo.lock
+        run: |
+          for m in $(git ls-files '**/Cargo.toml'); do (cd "$(dirname "$m")" && cargo generate-lockfile); done
+      - name: Commit the lock files when they changed
+        run: |
+          git add -A '**/Cargo.lock'
+          if git diff --cached --quiet; then echo "no change"; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "Cargo.lock resolved by the lock workflow"
+          git push

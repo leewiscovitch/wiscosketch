@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Spike stand-in</title>
+<style>
+ body { font: 15px system-ui, sans-serif; margin: 1.5rem; }
+ button { font-size: 15px; padding: .3rem .8rem; margin: .2rem; }
+ #log { white-space: pre-wrap; font-family: monospace; font-size: 13px; }
+</style></head>
+<body>
+<h2>Spike stand-in <span id="where"></span></h2>
+<p>
+ <button id="notify">notify</button>
+ <button id="front">front</button>
+ <button id="front-delay">front in 5 s</button>
+ <button id="ontop-delay">front + on top in 5 s</button>
+ <button id="shell">plugin:shell|open (should be refused)</button>
+ <button id="back">back to the app's page</button>
+</p>
+<div id="log"></div>
+<script>
+// Every line also goes to the stand-in (/log), so the session reads the log from the server's side.
+const logEl = document.getElementById('log');
+document.getElementById('where').textContent = location.origin;
+const tauri = window.__TAURI__ && window.__TAURI__.core ? window.__TAURI__.core.invoke
+  : (window.__TAURI_INTERNALS__ ? window.__TAURI_INTERNALS__.invoke : null);
+function log(t) {
+  const line = new Date().toISOString() + ' ' + t;
+  logEl.textContent = line + '\n' + logEl.textContent;
+  fetch('/log', { method: 'POST', body: line }).catch(() => {});
+}
+async function call(cmd, args) {
+  if (!tauri) { log(cmd + ': no Tauri here (a plain browser)'); return; }
+  try { log(cmd + ': ok ' + JSON.stringify(await tauri(cmd, args))); }
+  catch (e) { log(cmd + ': REFUSED ' + JSON.stringify(e)); }
+}
+log('page loaded; tauri ' + (tauri ? 'present' : 'absent') + '; visibility ' + document.visibilityState);
+document.addEventListener('visibilitychange', () => log('visibility ' + document.visibilityState));
+window.addEventListener('online', () => log('browser online'));
+window.addEventListener('offline', () => log('browser offline'));
+if (window.__TAURI__ && window.__TAURI__.event) {
+  window.__TAURI__.event.listen('sketches-open', (e) => log('sketches-open ' + JSON.stringify(e.payload))).catch(() => {});
+}
+document.getElementById('notify').onclick = () => call('notify', { title: 'A round came', body: 'test drawing, round 2', drawing: 'test' });
+document.getElementById('front').onclick = () => call('front', { drawing: 'test', ontop: false });
+document.getElementById('front-delay').onclick = () => { log('front in 5 s: switch to another program'); setTimeout(() => call('front', { drawing: 'test', ontop: false }), 5000); };
+document.getElementById('ontop-delay').onclick = () => { log('front + on top in 5 s'); setTimeout(() => call('front', { drawing: 'test', ontop: true }), 5000); };
+document.getElementById('shell').onclick = () => call('plugin:shell|open', { path: 'https://example.com' });
+document.getElementById('back').onclick = () => { location.href = /Windows/.test(navigator.userAgent) ? 'http://tauri.localhost/' : 'tauri://localhost/'; };
+
+// The event stream: the line's holder. Gaps show as "stream error" / "stream open" pairs with their times.
+let last = Date.now();
+const es = new EventSource('/events');
+es.onopen = () => log('stream open');
+es.onerror = () => log('stream error (readyState ' + es.readyState + ')');
+es.addEventListener('tick', (e) => { const now = Date.now(); if (now - last > 45000) log('tick after a gap of ' + Math.round((now - last) / 1000) + ' s'); last = now; });
+es.addEventListener('open', (e) => {
+  last = Date.now();
+  const d = JSON.parse(e.data);
+  log('event open ' + e.data);
+  if (d.now) call('front', { drawing: d.name, ontop: !!d.ontop });
+  else call('notify', { title: 'A drawing is waiting', body: d.name, drawing: d.name });
+});
+</script>
+</body>
+</html>
