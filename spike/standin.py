@@ -6,7 +6,7 @@
 GET /events      server-sent events: `tick` every 20 s, `open` when /emit is called
 GET /emit?now=1&ontop=1&name=test   sends `open` {name, now, ontop} to every listener
 POST /log        one line from the page, appended to standin-<port>.log beside this file
-GET /app/<file>  the updater's files
+GET /app/<file>  the updater's files ({{origin}} in a .json file: the address the client used)
 """
 import http.server, json, os, queue, socketserver, sys, threading, time, urllib.parse
 
@@ -50,6 +50,9 @@ class H(http.server.SimpleHTTPRequestHandler):
                 return self.reply(404, "not here")
             with open(f, "rb") as fh:
                 body = fh.read()
+            if f.endswith(".json"):
+                # {{origin}} in latest.json becomes the address this client used, so one file serves every laptop
+                body = body.replace(b"{{origin}}", ("http://" + self.headers.get("Host", "")).encode())
             self.send_response(200)
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Content-Type", "application/json" if f.endswith(".json") else "application/octet-stream")
